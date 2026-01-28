@@ -1,0 +1,1829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0f0f23">
+  <meta name="description" content="Track your bills, due dates, and payments - synced with Google Sheets">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="BillTracker">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <title>BillTracker</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    html, body, #root {
+      height: 100%;
+      width: 100%;
+    }
+    
+    body {
+      font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: linear-gradient(135deg, #0f0f23 0%, #1a1a3e 50%, #0d0d1f 100%);
+      min-height: 100vh;
+      color: #e4e4f0;
+      position: relative;
+      overflow-x: hidden;
+    }
+    
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: 
+        radial-gradient(circle at 20% 80%, rgba(120, 119, 198, 0.15) 0%, transparent 50%),
+        radial-gradient(circle at 80% 20%, rgba(255, 119, 168, 0.1) 0%, transparent 50%),
+        radial-gradient(circle at 40% 40%, rgba(99, 179, 237, 0.08) 0%, transparent 40%);
+      pointer-events: none;
+      z-index: 0;
+    }
+    
+    .main-content {
+      position: relative;
+      z-index: 1;
+      padding: 20px;
+      padding-bottom: 100px;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+      padding: 16px 0;
+    }
+    
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    
+    .logo-icon {
+      width: 42px;
+      height: 42px;
+      background: linear-gradient(135deg, #7877c6 0%, #ff77a8 100%);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      box-shadow: 0 4px 20px rgba(120, 119, 198, 0.4);
+    }
+    
+    .logo-text {
+      font-size: 22px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #fff 0%, #b8b8d1 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: -0.5px;
+    }
+    
+    .sync-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #8888a8;
+      padding: 6px 12px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 20px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    
+    .sync-status:hover {
+      background: rgba(255,255,255,0.1);
+    }
+    
+    .sync-status.connected {
+      color: #22c55e;
+    }
+    
+    .sync-status.syncing {
+      color: #fbbf24;
+    }
+    
+    .sync-status.error {
+      color: #ff6b6b;
+    }
+    
+    .sync-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    
+    .sync-status.syncing .sync-dot {
+      animation: pulse 1s infinite;
+    }
+    
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    
+    .notification {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 14px 24px;
+      border-radius: 12px;
+      font-weight: 500;
+      z-index: 1000;
+      animation: slideDown 0.3s ease;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+      backdrop-filter: blur(10px);
+    }
+    
+    .notification.success {
+      background: linear-gradient(135deg, rgba(34, 197, 94, 0.9) 0%, rgba(16, 185, 129, 0.9) 100%);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+    }
+    
+    .notification.warning {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.9) 0%, rgba(234, 88, 12, 0.9) 100%);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+    
+    .notification.error {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.9) 0%, rgba(220, 38, 38, 0.9) 100%);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+    
+    @keyframes slideDown {
+      from { transform: translateX(-50%) translateY(-100%); opacity: 0; }
+      to { transform: translateX(-50%) translateY(0); opacity: 1; }
+    }
+    
+    .card {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 20px;
+      padding: 24px;
+      margin-bottom: 20px;
+      backdrop-filter: blur(20px);
+      transition: all 0.3s ease;
+    }
+    
+    .card:hover {
+      border-color: rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.05);
+    }
+    
+    .card-title {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: #8888a8;
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+    
+    .card-value {
+      font-family: 'Space Mono', monospace;
+      font-size: 32px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #fff 0%, #a8a8c8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    
+    .upcoming-section {
+      margin-bottom: 24px;
+    }
+    
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    
+    .section-title {
+      font-size: 18px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    
+    .section-title svg {
+      color: #ff77a8;
+    }
+    
+    .bill-item {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.2s ease;
+    }
+    
+    .bill-item:hover {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: rgba(255, 255, 255, 0.12);
+      transform: translateX(4px);
+    }
+    
+    .bill-info {
+      flex: 1;
+    }
+    
+    .bill-name {
+      font-weight: 600;
+      font-size: 16px;
+      margin-bottom: 4px;
+    }
+    
+    .bill-due {
+      font-size: 13px;
+      color: #8888a8;
+    }
+    
+    .bill-due.urgent {
+      color: #ff6b6b;
+      font-weight: 500;
+    }
+    
+    .bill-due.soon {
+      color: #fbbf24;
+    }
+    
+    .bill-actions {
+      display: flex;
+      gap: 8px;
+    }
+    
+    .btn {
+      padding: 10px 18px;
+      border-radius: 10px;
+      border: none;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: inherit;
+    }
+    
+    .btn-primary {
+      background: linear-gradient(135deg, #7877c6 0%, #9d7cd4 100%);
+      color: white;
+      box-shadow: 0 4px 15px rgba(120, 119, 198, 0.3);
+    }
+    
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(120, 119, 198, 0.4);
+    }
+    
+    .btn-google {
+      background: white;
+      color: #333;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+    
+    .btn-google:hover {
+      background: #f5f5f5;
+    }
+    
+    .btn-google img {
+      width: 18px;
+      height: 18px;
+    }
+    
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: #e4e4f0;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      text-decoration: none;
+    }
+    
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+    
+    .btn-icon {
+      padding: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #a8a8c8;
+    }
+    
+    .btn-icon:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+    }
+    
+    .btn-icon.danger:hover {
+      background: rgba(239, 68, 68, 0.2);
+      color: #ff6b6b;
+      border-color: rgba(239, 68, 68, 0.3);
+    }
+    
+    .btn-fab {
+      position: fixed;
+      bottom: 100px;
+      right: 24px;
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #ff77a8 0%, #ff5588 100%);
+      color: white;
+      box-shadow: 0 6px 24px rgba(255, 119, 168, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+    
+    .btn-fab:hover {
+      transform: scale(1.05);
+      box-shadow: 0 8px 30px rgba(255, 119, 168, 0.5);
+    }
+    
+    .nav-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(15, 15, 35, 0.95);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(20px);
+      display: flex;
+      justify-content: space-around;
+      padding: 12px 0;
+      padding-bottom: calc(12px + env(safe-area-inset-bottom));
+      z-index: 100;
+    }
+    
+    .nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      color: #666688;
+      cursor: pointer;
+      padding: 8px 20px;
+      border-radius: 12px;
+      transition: all 0.2s ease;
+      background: none;
+      border: none;
+      font-family: inherit;
+    }
+    
+    .nav-item.active {
+      color: #ff77a8;
+    }
+    
+    .nav-item:hover {
+      color: #fff;
+    }
+    
+    .nav-label {
+      font-size: 11px;
+      font-weight: 500;
+    }
+    
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      padding: 20px;
+      animation: fadeIn 0.2s ease;
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    
+    .modal {
+      background: linear-gradient(135deg, #1a1a3e 0%, #0f0f23 100%);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 24px;
+      padding: 28px;
+      width: 100%;
+      max-width: 420px;
+      max-height: 90vh;
+      overflow-y: auto;
+      animation: slideUp 0.3s ease;
+    }
+    
+    @keyframes slideUp {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    
+    .modal-title {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 24px;
+      background: linear-gradient(135deg, #fff 0%, #a8a8c8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    
+    .form-group {
+      margin-bottom: 20px;
+    }
+    
+    .form-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: #a8a8c8;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    
+    .form-input {
+      width: 100%;
+      padding: 14px 16px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      color: #fff;
+      font-size: 16px;
+      font-family: inherit;
+      transition: all 0.2s ease;
+    }
+    
+    .form-input:focus {
+      outline: none;
+      border-color: #7877c6;
+      background: rgba(255, 255, 255, 0.08);
+      box-shadow: 0 0 0 3px rgba(120, 119, 198, 0.2);
+    }
+    
+    .form-input::placeholder {
+      color: #666688;
+    }
+    
+    .form-actions {
+      display: flex;
+      gap: 12px;
+      margin-top: 28px;
+    }
+    
+    .form-actions .btn {
+      flex: 1;
+      justify-content: center;
+    }
+    
+    .chart-container {
+      margin-top: 16px;
+    }
+    
+    .chart-bar-container {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      height: 180px;
+      padding: 0 8px;
+    }
+    
+    .chart-bar-wrapper {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .chart-bar {
+      width: 100%;
+      background: linear-gradient(180deg, #7877c6 0%, #5a5a9e 100%);
+      border-radius: 6px 6px 0 0;
+      min-height: 4px;
+      transition: all 0.3s ease;
+    }
+    
+    .chart-bar:hover {
+      background: linear-gradient(180deg, #9d7cd4 0%, #7877c6 100%);
+    }
+    
+    .chart-label {
+      font-size: 10px;
+      color: #666688;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    
+    .chart-value {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: #a8a8c8;
+    }
+    
+    .payment-history {
+      margin-top: 24px;
+    }
+    
+    .payment-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    
+    .payment-item:last-child {
+      border-bottom: none;
+    }
+    
+    .payment-details {
+      flex: 1;
+    }
+    
+    .payment-vendor {
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+    
+    .payment-date {
+      font-size: 12px;
+      color: #666688;
+    }
+    
+    .payment-amount {
+      font-family: 'Space Mono', monospace;
+      font-weight: 600;
+      color: #22c55e;
+    }
+    
+    .empty-state {
+      text-align: center;
+      padding: 48px 24px;
+      color: #666688;
+    }
+    
+    .empty-state-icon {
+      font-size: 48px;
+      margin-bottom: 16px;
+      opacity: 0.5;
+    }
+    
+    .empty-state-text {
+      font-size: 15px;
+      line-height: 1.6;
+    }
+    
+    .vendor-list {
+      margin-top: 16px;
+    }
+    
+    .vendor-item {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    
+    .vendor-details {
+      flex: 1;
+    }
+    
+    .vendor-name {
+      font-weight: 600;
+      font-size: 16px;
+      margin-bottom: 4px;
+    }
+    
+    .vendor-info {
+      font-size: 13px;
+      color: #8888a8;
+    }
+    
+    .vendor-actions {
+      display: flex;
+      gap: 8px;
+    }
+    
+    .hidden {
+      display: none !important;
+    }
+    
+    /* Setup Screen */
+    .setup-screen {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+      text-align: center;
+    }
+    
+    .setup-logo {
+      width: 80px;
+      height: 80px;
+      background: linear-gradient(135deg, #7877c6 0%, #ff77a8 100%);
+      border-radius: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 40px;
+      margin-bottom: 24px;
+      box-shadow: 0 8px 32px rgba(120, 119, 198, 0.4);
+    }
+    
+    .setup-title {
+      font-size: 32px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      background: linear-gradient(135deg, #fff 0%, #b8b8d1 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    
+    .setup-subtitle {
+      font-size: 16px;
+      color: #8888a8;
+      margin-bottom: 40px;
+      max-width: 320px;
+      line-height: 1.6;
+    }
+    
+    .setup-options {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      width: 100%;
+      max-width: 320px;
+    }
+    
+    .setup-divider {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      color: #666688;
+      margin: 8px 0;
+    }
+    
+    .setup-divider::before,
+    .setup-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: rgba(255,255,255,0.1);
+    }
+    
+    .settings-section {
+      margin-bottom: 32px;
+    }
+    
+    .settings-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #8888a8;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 16px;
+    }
+    
+    .settings-item {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    
+    .settings-item-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    
+    .settings-item-title {
+      font-weight: 600;
+    }
+    
+    .settings-item-desc {
+      font-size: 13px;
+      color: #8888a8;
+      line-height: 1.5;
+    }
+    
+    .sheet-url-display {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: #7877c6;
+      word-break: break-all;
+      margin-top: 8px;
+      padding: 8px;
+      background: rgba(120, 119, 198, 0.1);
+      border-radius: 8px;
+    }
+    
+    @media (max-width: 480px) {
+      .stats-grid {
+        grid-template-columns: 1fr;
+      }
+      
+      .card-value {
+        font-size: 26px;
+      }
+      
+      .bill-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+      }
+      
+      .bill-actions {
+        width: 100%;
+      }
+      
+      .bill-actions .btn {
+        flex: 1;
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Setup Screen -->
+  <div id="setup-screen" class="setup-screen">
+    <div class="setup-logo">💰</div>
+    <h1 class="setup-title">BillTracker</h1>
+    <p class="setup-subtitle">Track your bills and payments, synced across all your devices with Google Sheets</p>
+    
+    <div class="setup-options">
+      <button class="btn btn-google" id="google-signin-btn" style="justify-content: center; padding: 14px 24px;">
+        <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+        Sign in with Google
+      </button>
+      
+      <div class="setup-divider">or</div>
+      
+      <button class="btn btn-secondary" id="local-only-btn" style="justify-content: center; padding: 14px 24px;">
+        Use Local Storage Only
+      </button>
+    </div>
+    
+    <p style="font-size: 12px; color: #666688; margin-top: 24px; max-width: 280px;">
+      Google Sign-in creates a private Google Sheet to store your data securely
+    </p>
+  </div>
+
+  <!-- Main App -->
+  <div id="app-container" class="hidden">
+    <div class="main-content">
+      <header class="header">
+        <div class="logo">
+          <div class="logo-icon">💰</div>
+          <span class="logo-text">BillTracker</span>
+        </div>
+        <div class="sync-status" id="sync-status" onclick="manualSync()">
+          <span class="sync-dot"></span>
+          <span id="sync-text">Local</span>
+        </div>
+      </header>
+
+      <!-- Dashboard View -->
+      <div id="dashboard-view">
+        <div class="stats-grid">
+          <div class="card">
+            <div class="card-title">This Month</div>
+            <div class="card-value" id="monthly-total">$0.00</div>
+          </div>
+          <div class="card">
+            <div class="card-title">This Year</div>
+            <div class="card-value" id="yearly-total">$0.00</div>
+          </div>
+        </div>
+
+        <section class="upcoming-section">
+          <div class="section-header">
+            <h2 class="section-title">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+              </svg>
+              Upcoming Bills
+            </h2>
+          </div>
+          <div id="bills-list"></div>
+        </section>
+      </div>
+
+      <!-- Reports View -->
+      <div id="reports-view" class="hidden">
+        <div class="card">
+          <div class="card-title">Yearly Total (<span id="current-year"></span>)</div>
+          <div class="card-value" id="yearly-total-reports">$0.00</div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Monthly Breakdown</div>
+          <div class="chart-container">
+            <div class="chart-bar-container" id="monthly-chart"></div>
+          </div>
+        </div>
+
+        <div class="card payment-history">
+          <div class="card-title">Recent Payments</div>
+          <div id="payments-list"></div>
+        </div>
+      </div>
+
+      <!-- Vendors View -->
+      <div id="vendors-view" class="hidden">
+        <div class="section-header">
+          <h2 class="section-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+            Manage Vendors
+          </h2>
+        </div>
+        <div id="vendors-list" class="vendor-list"></div>
+      </div>
+      
+      <!-- Settings View -->
+      <div id="settings-view" class="hidden">
+        <div class="section-header">
+          <h2 class="section-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+            Settings
+          </h2>
+        </div>
+        
+        <div class="settings-section">
+          <div class="settings-title">Data Storage</div>
+          
+          <div class="settings-item" id="google-settings">
+            <div class="settings-item-header">
+              <span class="settings-item-title">Google Sheets Sync</span>
+              <span id="google-status" style="color: #22c55e;">Connected</span>
+            </div>
+            <p class="settings-item-desc">Your data syncs automatically to a private Google Sheet</p>
+            <div class="sheet-url-display hidden" id="sheet-url"></div>
+            <div style="margin-top: 12px; display: flex; gap: 8px;">
+              <button class="btn btn-secondary" id="open-sheet-btn" style="font-size: 13px; padding: 8px 12px;">
+                Open Sheet
+              </button>
+              <button class="btn btn-secondary" id="disconnect-btn" style="font-size: 13px; padding: 8px 12px; color: #ff6b6b;">
+                Disconnect
+              </button>
+            </div>
+          </div>
+          
+          <div class="settings-item hidden" id="local-settings">
+            <div class="settings-item-header">
+              <span class="settings-item-title">Local Storage</span>
+              <span style="color: #8888a8;">Active</span>
+            </div>
+            <p class="settings-item-desc">Data is stored only on this device</p>
+            <div style="margin-top: 12px;">
+              <button class="btn btn-google" id="connect-google-btn" style="font-size: 13px; padding: 10px 16px;">
+                <svg width="16" height="16" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+                Connect Google Sheets
+              </button>
+            </div>
+          </div>
+        </div>
+        
+        <div class="settings-section">
+          <div class="settings-title">About</div>
+          <div class="settings-item">
+            <div class="settings-item-title">BillTracker v1.0</div>
+            <p class="settings-item-desc">Track your bills, due dates, and payments across all devices.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating Action Button -->
+    <button class="btn btn-fab" id="fab-btn">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="12" y1="5" x2="12" y2="19" />
+        <line x1="5" y1="12" x2="19" y2="12" />
+      </svg>
+    </button>
+
+    <!-- Navigation Bar -->
+    <nav class="nav-bar">
+      <button class="nav-item active" data-tab="dashboard">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+          <polyline points="9 22 9 12 15 12 15 22" />
+        </svg>
+        <span class="nav-label">Dashboard</span>
+      </button>
+      <button class="nav-item" data-tab="reports">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="20" x2="18" y2="10" />
+          <line x1="12" y1="20" x2="12" y2="4" />
+          <line x1="6" y1="20" x2="6" y2="14" />
+        </svg>
+        <span class="nav-label">Reports</span>
+      </button>
+      <button class="nav-item" data-tab="vendors">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+          <line x1="3" y1="9" x2="21" y2="9" />
+          <line x1="9" y1="21" x2="9" y2="9" />
+        </svg>
+        <span class="nav-label">Vendors</span>
+      </button>
+      <button class="nav-item" data-tab="settings">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+        <span class="nav-label">Settings</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Notification Container -->
+  <div id="notification" class="notification hidden"></div>
+
+  <!-- Vendor Modal -->
+  <div id="vendor-modal" class="modal-overlay hidden">
+    <div class="modal">
+      <h2 class="modal-title" id="vendor-modal-title">Add New Vendor</h2>
+      <form id="vendor-form">
+        <input type="hidden" id="vendor-id">
+        <div class="form-group">
+          <label class="form-label">Vendor Name</label>
+          <input type="text" class="form-input" id="vendor-name" placeholder="e.g., Electric Company" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Due Day (1-31)</label>
+          <input type="number" class="form-input" id="vendor-due-day" min="1" max="31" value="1" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Payment Website (optional)</label>
+          <input type="url" class="form-input" id="vendor-website" placeholder="https://vendor-portal.com">
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" id="vendor-cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="vendor-submit">Add Vendor</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Payment Modal -->
+  <div id="payment-modal" class="modal-overlay hidden">
+    <div class="modal">
+      <h2 class="modal-title">Record Payment</h2>
+      <p id="payment-vendor-info" style="color: #8888a8; margin-bottom: 24px;"></p>
+      <a id="payment-portal-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary hidden" style="margin-bottom: 20px; display: inline-flex;">
+        Open Payment Portal →
+      </a>
+      <form id="payment-form">
+        <input type="hidden" id="payment-vendor-id">
+        <input type="hidden" id="payment-vendor-name">
+        <div class="form-group">
+          <label class="form-label">Amount Paid ($)</label>
+          <input type="number" class="form-input" id="payment-amount" placeholder="0.00" step="0.01" min="0" required>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" id="payment-cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary">Record Payment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Google API -->
+  <script src="https://apis.google.com/js/api.js"></script>
+  <script src="https://accounts.google.com/gsi/client"></script>
+  
+  <script>
+    // ============================================
+    // Configuration - YOU MUST SET THESE!
+    // ============================================
+    // To get these credentials:
+    // 1. Go to https://console.cloud.google.com
+    // 2. Create a new project or select existing
+    // 3. Enable "Google Sheets API" and "Google Drive API"
+    // 4. Go to "Credentials" → "Create Credentials" → "OAuth 2.0 Client ID"
+    // 5. Choose "Web application"
+    // 6. Add your domain to "Authorized JavaScript origins"
+    // 7. Copy the Client ID below
+    
+    const CONFIG = {
+      // REPLACE THIS with your Google Cloud Console OAuth Client ID
+      GOOGLE_CLIENT_ID: 580306500299-s5kojuo3sgk97dms5jslkn04fq39k7s7.apps.googleusercontent.com,
+      
+      // API Discovery docs and scopes
+      DISCOVERY_DOCS: ['https://sheets.googleapis.com/$discovery/rest?version=v4'],
+      SCOPES: 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file'
+    };
+
+    // ============================================
+    // Application State
+    // ============================================
+    let vendors = [];
+    let payments = [];
+    let activeTab = 'dashboard';
+    let isGoogleConnected = false;
+    let spreadsheetId = null;
+    let tokenClient = null;
+    let gapiInited = false;
+    let gisInited = false;
+
+    // ============================================
+    // Google Sheets Integration
+    // ============================================
+    
+    function gapiLoaded() {
+      gapi.load('client', initializeGapiClient);
+    }
+
+    async function initializeGapiClient() {
+      try {
+        await gapi.client.init({
+          discoveryDocs: CONFIG.DISCOVERY_DOCS,
+        });
+        gapiInited = true;
+        maybeEnableButtons();
+      } catch (error) {
+        console.error('Error initializing GAPI client:', error);
+      }
+    }
+
+    function gisLoaded() {
+      tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: CONFIG.GOOGLE_CLIENT_ID,
+        scope: CONFIG.SCOPES,
+        callback: '', // Will be set later
+      });
+      gisInited = true;
+      maybeEnableButtons();
+    }
+
+    function maybeEnableButtons() {
+      if (gapiInited && gisInited) {
+        // Check if we have stored credentials
+        const storedSpreadsheetId = localStorage.getItem('billtracker_spreadsheet_id');
+        const storedToken = localStorage.getItem('billtracker_google_token');
+        
+        if (storedSpreadsheetId && storedToken) {
+          // Try to restore session
+          gapi.client.setToken(JSON.parse(storedToken));
+          spreadsheetId = storedSpreadsheetId;
+          isGoogleConnected = true;
+          showApp();
+          loadFromGoogleSheets();
+        } else if (localStorage.getItem('billtracker_local_mode') === 'true') {
+          showApp();
+          loadFromLocalStorage();
+        }
+      }
+    }
+
+    async function handleGoogleSignIn() {
+      if (CONFIG.GOOGLE_CLIENT_ID === 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com') {
+        showNotification('error', 'Please configure Google API credentials first. See README.');
+        return;
+      }
+      
+      tokenClient.callback = async (response) => {
+        if (response.error !== undefined) {
+          console.error('Auth error:', response);
+          showNotification('error', 'Google sign-in failed');
+          return;
+        }
+        
+        // Store token
+        localStorage.setItem('billtracker_google_token', JSON.stringify(gapi.client.getToken()));
+        
+        // Check for existing spreadsheet or create new one
+        await findOrCreateSpreadsheet();
+        
+        isGoogleConnected = true;
+        localStorage.removeItem('billtracker_local_mode');
+        showApp();
+        await loadFromGoogleSheets();
+        updateSyncStatus('connected', 'Synced');
+        showNotification('success', 'Connected to Google Sheets!');
+      };
+
+      if (gapi.client.getToken() === null) {
+        tokenClient.requestAccessToken({ prompt: 'consent' });
+      } else {
+        tokenClient.requestAccessToken({ prompt: '' });
+      }
+    }
+
+    async function findOrCreateSpreadsheet() {
+      try {
+        // First, check if we have a stored spreadsheet ID
+        const storedId = localStorage.getItem('billtracker_spreadsheet_id');
+        if (storedId) {
+          // Verify it still exists
+          try {
+            await gapi.client.sheets.spreadsheets.get({ spreadsheetId: storedId });
+            spreadsheetId = storedId;
+            return;
+          } catch (e) {
+            // Spreadsheet doesn't exist anymore, create new one
+            localStorage.removeItem('billtracker_spreadsheet_id');
+          }
+        }
+
+        // Create new spreadsheet
+        const response = await gapi.client.sheets.spreadsheets.create({
+          properties: {
+            title: 'BillTracker Data'
+          },
+          sheets: [
+            { properties: { title: 'Vendors' } },
+            { properties: { title: 'Payments' } }
+          ]
+        });
+
+        spreadsheetId = response.result.spreadsheetId;
+        localStorage.setItem('billtracker_spreadsheet_id', spreadsheetId);
+
+        // Set up headers
+        await gapi.client.sheets.spreadsheets.values.batchUpdate({
+          spreadsheetId: spreadsheetId,
+          resource: {
+            valueInputOption: 'RAW',
+            data: [
+              {
+                range: 'Vendors!A1:D1',
+                values: [['ID', 'Name', 'DueDay', 'Website']]
+              },
+              {
+                range: 'Payments!A1:E1',
+                values: [['ID', 'VendorID', 'Amount', 'Date', 'YearMonth']]
+              }
+            ]
+          }
+        });
+
+        // Migrate local data if exists
+        const localVendors = JSON.parse(localStorage.getItem('billtracker_vendors') || '[]');
+        const localPayments = JSON.parse(localStorage.getItem('billtracker_payments') || '[]');
+        
+        if (localVendors.length > 0 || localPayments.length > 0) {
+          vendors = localVendors;
+          payments = localPayments;
+          await syncToGoogleSheets();
+          showNotification('success', 'Local data migrated to Google Sheets!');
+        }
+
+      } catch (error) {
+        console.error('Error creating spreadsheet:', error);
+        showNotification('error', 'Failed to create Google Sheet');
+      }
+    }
+
+    async function loadFromGoogleSheets() {
+      if (!spreadsheetId) return;
+
+      try {
+        updateSyncStatus('syncing', 'Syncing...');
+
+        const response = await gapi.client.sheets.spreadsheets.values.batchGet({
+          spreadsheetId: spreadsheetId,
+          ranges: ['Vendors!A2:D1000', 'Payments!A2:E1000']
+        });
+
+        const vendorData = response.result.valueRanges[0].values || [];
+        const paymentData = response.result.valueRanges[1].values || [];
+
+        vendors = vendorData.map(row => ({
+          id: parseInt(row[0]),
+          name: row[1],
+          dueDay: parseInt(row[2]),
+          website: row[3] || ''
+        }));
+
+        payments = paymentData.map(row => ({
+          id: parseInt(row[0]),
+          vendorId: parseInt(row[1]),
+          amount: parseFloat(row[2]),
+          date: row[3],
+          yearMonth: row[4]
+        }));
+
+        // Also save to local storage as backup
+        saveToLocalStorage();
+        
+        renderCurrentView();
+        updateSyncStatus('connected', 'Synced');
+
+      } catch (error) {
+        console.error('Error loading from Google Sheets:', error);
+        updateSyncStatus('error', 'Sync failed');
+        // Fall back to local storage
+        loadFromLocalStorage();
+      }
+    }
+
+    async function syncToGoogleSheets() {
+      if (!isGoogleConnected || !spreadsheetId) {
+        saveToLocalStorage();
+        return;
+      }
+
+      try {
+        updateSyncStatus('syncing', 'Syncing...');
+
+        // Clear existing data and rewrite
+        await gapi.client.sheets.spreadsheets.values.batchClear({
+          spreadsheetId: spreadsheetId,
+          resource: {
+            ranges: ['Vendors!A2:D1000', 'Payments!A2:E1000']
+          }
+        });
+
+        const vendorValues = vendors.map(v => [v.id, v.name, v.dueDay, v.website || '']);
+        const paymentValues = payments.map(p => [p.id, p.vendorId, p.amount, p.date, p.yearMonth]);
+
+        const data = [];
+        if (vendorValues.length > 0) {
+          data.push({ range: 'Vendors!A2', values: vendorValues });
+        }
+        if (paymentValues.length > 0) {
+          data.push({ range: 'Payments!A2', values: paymentValues });
+        }
+
+        if (data.length > 0) {
+          await gapi.client.sheets.spreadsheets.values.batchUpdate({
+            spreadsheetId: spreadsheetId,
+            resource: {
+              valueInputOption: 'RAW',
+              data: data
+            }
+          });
+        }
+
+        // Also save to local storage as backup
+        saveToLocalStorage();
+        
+        updateSyncStatus('connected', 'Synced');
+
+      } catch (error) {
+        console.error('Error syncing to Google Sheets:', error);
+        updateSyncStatus('error', 'Sync failed');
+        saveToLocalStorage();
+      }
+    }
+
+    async function manualSync() {
+      if (isGoogleConnected) {
+        await loadFromGoogleSheets();
+        showNotification('success', 'Data synced!');
+      }
+    }
+
+    function disconnectGoogle() {
+      if (confirm('Disconnect from Google Sheets? Your data will still be stored locally.')) {
+        const token = gapi.client.getToken();
+        if (token !== null) {
+          google.accounts.oauth2.revoke(token.access_token);
+          gapi.client.setToken('');
+        }
+        
+        localStorage.removeItem('billtracker_google_token');
+        localStorage.removeItem('billtracker_spreadsheet_id');
+        
+        isGoogleConnected = false;
+        spreadsheetId = null;
+        
+        updateSyncStatus('', 'Local');
+        updateSettingsUI();
+        showNotification('success', 'Disconnected from Google Sheets');
+      }
+    }
+
+    // ============================================
+    // Local Storage Functions
+    // ============================================
+    function saveToLocalStorage() {
+      localStorage.setItem('billtracker_vendors', JSON.stringify(vendors));
+      localStorage.setItem('billtracker_payments', JSON.stringify(payments));
+    }
+
+    function loadFromLocalStorage() {
+      vendors = JSON.parse(localStorage.getItem('billtracker_vendors') || '[]');
+      payments = JSON.parse(localStorage.getItem('billtracker_payments') || '[]');
+      renderCurrentView();
+    }
+
+    function useLocalOnly() {
+      localStorage.setItem('billtracker_local_mode', 'true');
+      showApp();
+      loadFromLocalStorage();
+      updateSyncStatus('', 'Local');
+    }
+
+    // ============================================
+    // UI Helper Functions
+    // ============================================
+    function showApp() {
+      document.getElementById('setup-screen').classList.add('hidden');
+      document.getElementById('app-container').classList.remove('hidden');
+      updateSettingsUI();
+    }
+
+    function updateSyncStatus(status, text) {
+      const statusEl = document.getElementById('sync-status');
+      const textEl = document.getElementById('sync-text');
+      
+      statusEl.className = 'sync-status';
+      if (status) statusEl.classList.add(status);
+      textEl.textContent = text;
+    }
+
+    function updateSettingsUI() {
+      const googleSettings = document.getElementById('google-settings');
+      const localSettings = document.getElementById('local-settings');
+      const sheetUrl = document.getElementById('sheet-url');
+      
+      if (isGoogleConnected) {
+        googleSettings.classList.remove('hidden');
+        localSettings.classList.add('hidden');
+        if (spreadsheetId) {
+          sheetUrl.textContent = `https://docs.google.com/spreadsheets/d/${spreadsheetId}`;
+          sheetUrl.classList.remove('hidden');
+        }
+      } else {
+        googleSettings.classList.add('hidden');
+        localSettings.classList.remove('hidden');
+      }
+    }
+
+    function showNotification(type, message) {
+      const notification = document.getElementById('notification');
+      notification.className = `notification ${type}`;
+      notification.textContent = message;
+      notification.classList.remove('hidden');
+      setTimeout(() => notification.classList.add('hidden'), 3000);
+    }
+
+    // ============================================
+    // Helper Functions
+    // ============================================
+    function getDaysUntilDue(dueDay) {
+      const today = new Date();
+      const currentDay = today.getDate();
+      const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+      
+      if (dueDay >= currentDay) {
+        return dueDay - currentDay;
+      } else {
+        return (daysInMonth - currentDay) + dueDay;
+      }
+    }
+
+    function formatCurrency(amount) {
+      return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
+    }
+
+    function getMonthName(monthIndex) {
+      return new Date(2024, monthIndex).toLocaleString('default', { month: 'long' });
+    }
+
+    function getOrdinal(n) {
+      const s = ['th', 'st', 'nd', 'rd'];
+      const v = n % 100;
+      return s[(v - 20) % 10] || s[v] || s[0];
+    }
+
+    function getNextId(items) {
+      if (items.length === 0) return 1;
+      return Math.max(...items.map(i => i.id)) + 1;
+    }
+
+    // ============================================
+    // Render Functions
+    // ============================================
+    function renderDashboard() {
+      const currentMonth = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+      const currentYear = new Date().getFullYear();
+      
+      const monthlyTotal = payments
+        .filter(p => p.yearMonth === currentMonth)
+        .reduce((sum, p) => sum + parseFloat(p.amount), 0);
+      
+      const yearlyTotal = payments
+        .filter(p => p.date && p.date.startsWith(currentYear))
+        .reduce((sum, p) => sum + parseFloat(p.amount), 0);
+
+      document.getElementById('monthly-total').textContent = formatCurrency(monthlyTotal);
+      document.getElementById('yearly-total').textContent = formatCurrency(yearlyTotal);
+
+      const sortedVendors = [...vendors].sort((a, b) => getDaysUntilDue(a.dueDay) - getDaysUntilDue(b.dueDay));
+      const billsList = document.getElementById('bills-list');
+
+      if (sortedVendors.length === 0) {
+        billsList.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-state-icon">📋</div>
+            <p class="empty-state-text">
+              No vendors added yet.<br>
+              Tap the + button to add your first bill!
+            </p>
+          </div>
+        `;
+      } else {
+        billsList.innerHTML = sortedVendors.map(vendor => {
+          const daysUntil = getDaysUntilDue(vendor.dueDay);
+          let dueClass = '';
+          if (daysUntil <= 1) dueClass = 'urgent';
+          else if (daysUntil <= 3) dueClass = 'soon';
+
+          const dueText = daysUntil === 0 ? 'Due today!' : 
+                         daysUntil === 1 ? 'Due tomorrow' :
+                         `Due in ${daysUntil} days (${vendor.dueDay}${getOrdinal(vendor.dueDay)})`;
+
+          return `
+            <div class="bill-item">
+              <div class="bill-info">
+                <div class="bill-name">${vendor.name}</div>
+                <div class="bill-due ${dueClass}">${dueText}</div>
+              </div>
+              <div class="bill-actions">
+                <button class="btn btn-primary" onclick="openPaymentModal(${vendor.id})">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                  Mark Paid
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function renderReports() {
+      const currentYear = new Date().getFullYear();
+      document.getElementById('current-year').textContent = currentYear;
+
+      const yearlyTotal = payments
+        .filter(p => p.date && p.date.startsWith(currentYear))
+        .reduce((sum, p) => sum + parseFloat(p.amount), 0);
+
+      document.getElementById('yearly-total-reports').textContent = formatCurrency(yearlyTotal);
+
+      const monthlyBreakdown = Array.from({ length: 12 }, (_, i) => {
+        const month = `${currentYear}-${String(i + 1).padStart(2, '0')}`;
+        const total = payments
+          .filter(p => p.yearMonth === month)
+          .reduce((sum, p) => sum + parseFloat(p.amount), 0);
+        return { month: getMonthName(i), total };
+      });
+
+      const maxMonthlyTotal = Math.max(...monthlyBreakdown.map(m => m.total), 1);
+      const chartContainer = document.getElementById('monthly-chart');
+      
+      chartContainer.innerHTML = monthlyBreakdown.map((month, i) => `
+        <div class="chart-bar-wrapper">
+          <div class="chart-value">${month.total > 0 ? formatCurrency(month.total).replace('$', '') : ''}</div>
+          <div class="chart-bar" style="height: ${(month.total / maxMonthlyTotal) * 140}px" title="${month.month}: ${formatCurrency(month.total)}"></div>
+          <div class="chart-label">${month.month.substring(0, 3)}</div>
+        </div>
+      `).join('');
+
+      const recentPayments = [...payments]
+        .filter(p => p.date && p.date.startsWith(currentYear))
+        .sort((a, b) => new Date(b.date) - new Date(a.date))
+        .slice(0, 20);
+
+      const paymentsList = document.getElementById('payments-list');
+      
+      if (recentPayments.length === 0) {
+        paymentsList.innerHTML = `
+          <div class="empty-state">
+            <p class="empty-state-text">No payments recorded yet.</p>
+          </div>
+        `;
+      } else {
+        paymentsList.innerHTML = recentPayments.map(payment => {
+          const vendor = vendors.find(v => v.id === payment.vendorId);
+          const vendorName = vendor ? vendor.name : 'Unknown';
+          const date = new Date(payment.date).toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric'
+          });
+
+          return `
+            <div class="payment-item">
+              <div class="payment-details">
+                <div class="payment-vendor">${vendorName}</div>
+                <div class="payment-date">${date}</div>
+              </div>
+              <div class="payment-amount">${formatCurrency(payment.amount)}</div>
+              <button class="btn btn-icon danger" onclick="handleDeletePayment(${payment.id})" style="margin-left: 12px;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="3 6 5 6 21 6" />
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                </svg>
+              </button>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function renderVendors() {
+      const vendorsList = document.getElementById('vendors-list');
+
+      if (vendors.length === 0) {
+        vendorsList.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-state-icon">🏢</div>
+            <p class="empty-state-text">
+              No vendors yet.<br>
+              Add your bills to start tracking!
+            </p>
+          </div>
+        `;
+      } else {
+        vendorsList.innerHTML = vendors.map(vendor => `
+          <div class="vendor-item">
+            <div class="vendor-details">
+              <div class="vendor-name">${vendor.name}</div>
+              <div class="vendor-info">
+                Due on the ${vendor.dueDay}${getOrdinal(vendor.dueDay)} of each month
+                ${vendor.website ? ` • ${vendor.website}` : ''}
+              </div>
+            </div>
+            <div class="vendor-actions">
+              <button class="btn btn-icon" onclick="openEditVendorModal(${vendor.id})">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                </svg>
+              </button>
+              <button class="btn btn-icon danger" onclick="handleDeleteVendor(${vendor.id})">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="3 6 5 6 21 6" />
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    function renderCurrentView() {
+      if (activeTab === 'dashboard') renderDashboard();
+      else if (activeTab === 'reports') renderReports();
+      else if (activeTab === 'vendors') renderVendors();
+    }
+
+    // ============================================
+    // Event Handlers
+    // ============================================
+    function switchTab(tab) {
+      activeTab = tab;
+      
+      document.querySelectorAll('.nav-item').forEach(item => {
+        item.classList.toggle('active', item.dataset.tab === tab);
+      });
+
+      document.getElementById('dashboard-view').classList.toggle('hidden', tab !== 'dashboard');
+      document.getElementById('reports-view').classList.toggle('hidden', tab !== 'reports');
+      document.getElementById('vendors-view').classList.toggle('hidden', tab !== 'vendors');
+      document.getElementById('settings-view').classList.toggle('hidden', tab !== 'settings');
+
+      document.getElementById('fab-btn').classList.toggle('hidden', tab === 'reports' || tab === 'settings');
+
+      renderCurrentView();
+    }
+
+    function openVendorModal() {
+      document.getElementById('vendor-modal-title').textContent = 'Add New Vendor';
+      document.getElementById('vendor-submit').textContent = 'Add Vendor';
+      document.getElementById('vendor-id').value = '';
+      document.getElementById('vendor-name').value = '';
+      document.getElementById('vendor-due-day').value = '1';
+      document.getElementById('vendor-website').value = '';
+      document.getElementById('vendor-modal').classList.remove('hidden');
+    }
+
+    function openEditVendorModal(id) {
+      const vendor = vendors.find(v => v.id === id);
+      if (!vendor) return;
+
+      document.getElementById('vendor-modal-title').textContent = 'Edit Vendor';
+      document.getElementById('vendor-submit').textContent = 'Save Changes';
+      document.getElementById('vendor-id').value = vendor.id;
+      document.getElementById('vendor-name').value = vendor.name;
+      document.getElementById('vendor-due-day').value = vendor.dueDay;
+      document.getElementById('vendor-website').value = vendor.website || '';
+      document.getElementById('vendor-modal').classList.remove('hidden');
+    }
+
+    function closeVendorModal() {
+      document.getElementById('vendor-modal').classList.add('hidden');
+    }
+
+    function openPaymentModal(vendorId) {
+      const vendor = vendors.find(v => v.id === vendorId);
+      if (!vendor) return;
+
+      document.getElementById('payment-vendor-info').innerHTML = 
+        `Recording payment for <strong style="color: #fff;">${vendor.name}</strong>`;
+      document.getElementById('payment-vendor-id').value = vendor.id;
+      document.getElementById('payment-vendor-name').value = vendor.name;
+      document.getElementById('payment-amount').value = '';
+
+      const portalLink = document.getElementById('payment-portal-link');
+      if (vendor.website) {
+        portalLink.href = vendor.website;
+        portalLink.classList.remove('hidden');
+        portalLink.style.display = 'inline-flex';
+      } else {
+        portalLink.classList.add('hidden');
+      }
+
+      document.getElementById('payment-modal').classList.remove('hidden');
+    }
+
+    function closePaymentModal() {
+      document.getElementById('payment-modal').classList.add('hidden');
+    }
+
+    async function handleVendorSubmit(e) {
+      e.preventDefault();
+      
+      const id = document.getElementById('vendor-id').value;
+      const vendorData = {
+        name: document.getElementById('vendor-name').value.trim(),
+        dueDay: parseInt(document.getElementById('vendor-due-day').value),
+        website: document.getElementById('vendor-website').value.trim()
+      };
+
+      try {
+        if (id) {
+          vendorData.id = parseInt(id);
+          vendors = vendors.map(v => v.id === vendorData.id ? vendorData : v);
+          showNotification('success', 'Vendor updated!');
+        } else {
+          vendorData.id = getNextId(vendors);
+          vendors.push(vendorData);
+          showNotification('success', 'Vendor added!');
+        }
+        
+        await syncToGoogleSheets();
+        closeVendorModal();
+        renderCurrentView();
+      } catch (error) {
+        showNotification('error', 'Failed to save vendor');
+      }
+    }
+
+    async function handlePaymentSubmit(e) {
+      e.preventDefault();
+      
+      const amount = parseFloat(document.getElementById('payment-amount').value);
+      if (!amount || amount <= 0) return;
+
+      const payment = {
+        id: getNextId(payments),
+        vendorId: parseInt(document.getElementById('payment-vendor-id').value),
+        amount: amount,
+        date: new Date().toISOString(),
+        yearMonth: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`
+      };
+
+      try {
+        payments.push(payment);
+        await syncToGoogleSheets();
+        closePaymentModal();
+        showNotification('success', 'Payment recorded!');
+        renderCurrentView();
+      } catch (error) {
+        showNotification('error', 'Failed to record payment');
+      }
+    }
+
+    async function handleDeleteVendor(id) {
+      if (!confirm('Delete this vendor? This cannot be undone.')) return;
+      
+      try {
+        vendors = vendors.filter(v => v.id !== id);
+        await syncToGoogleSheets();
+        showNotification('success', 'Vendor deleted');
+        renderCurrentView();
+      } catch (error) {
+        showNotification('error', 'Failed to delete vendor');
+      }
+    }
+
+    async function handleDeletePayment(id) {
+      if (!confirm('Delete this payment record?')) return;
+      
+      try {
+        payments = payments.filter(p => p.id !== id);
+        await syncToGoogleSheets();
+        showNotification('success', 'Payment deleted');
+        renderCurrentView();
+      } catch (error) {
+        showNotification('error', 'Failed to delete payment');
+      }
+    }
+
+    // ============================================
+    // Initialize App
+    // ============================================
+    function init() {
+      // Set up event listeners
+      document.getElementById('google-signin-btn').addEventListener('click', handleGoogleSignIn);
+      document.getElementById('local-only-btn').addEventListener('click', useLocalOnly);
+      
+      document.querySelectorAll('.nav-item').forEach(item => {
+        item.addEventListener('click', () => switchTab(item.dataset.tab));
+      });
+
+      document.getElementById('fab-btn').addEventListener('click', openVendorModal);
+      document.getElementById('vendor-cancel').addEventListener('click', closeVendorModal);
+      document.getElementById('vendor-form').addEventListener('submit', handleVendorSubmit);
+      document.getElementById('payment-cancel').addEventListener('click', closePaymentModal);
+      document.getElementById('payment-form').addEventListener('submit', handlePaymentSubmit);
+      
+      // Settings buttons
+      document.getElementById('open-sheet-btn').addEventListener('click', () => {
+        if (spreadsheetId) {
+          window.open(`https://docs.google.com/spreadsheets/d/${spreadsheetId}`, '_blank');
+        }
+      });
+      document.getElementById('disconnect-btn').addEventListener('click', disconnectGoogle);
+      document.getElementById('connect-google-btn').addEventListener('click', handleGoogleSignIn);
+
+      // Close modals on overlay click
+      document.getElementById('vendor-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'vendor-modal') closeVendorModal();
+      });
+      document.getElementById('payment-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'payment-modal') closePaymentModal();
+      });
+
+      // Initialize Google APIs
+      gapiLoaded();
+      gisLoaded();
+    }
+
+    // Start the app
+    init();
+  </script>
+</body>
+</html>
